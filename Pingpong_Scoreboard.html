@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <title>Ping Pong Scoreboard - 2-Player Battery Optimized</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #0b0f19;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+    }
+    body {
+      position: fixed;
+      inset: 0;
+    }
+
+    /* Floating menu button */
+    .menu-trigger {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 50;
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #e5e7eb;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease;
+    }
+    .menu-trigger:active { transform: scale(0.92); }
+
+    /* Popout Drawer / Settings Menu */
+    .menu-drawer {
+      position: absolute;
+      top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+      right: max(14px, env(safe-area-inset-right));
+      background: rgba(17, 24, 39, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 55;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.96);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      min-width: 240px;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+    }
+    .menu-drawer.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .menu-item {
+      background: #1f2937;
+      color: #f3f4f6;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .menu-item:active { transform: scale(0.97); }
+    .menu-item.active { background: #3b82f6; border-color: #2563eb; }
+
+    .menu-section-header {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #9ca3af;
+      margin-top: 4px;
+      padding: 0 2px;
+    }
+
+    .timing-group {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .timing-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+
+    .timing-header span:last-child {
+      color: #38bdf8;
+      font-family: monospace;
+      font-size: 11px;
+    }
+
+    .timing-slider {
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #374151;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    #banner {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: #991b1b;
+      color: #fef2f2;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      z-index: 60;
+    }
+
+    .scoreboard {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      justify-content: stretch;
+      overflow: hidden;
+    }
+
+    .side {
+      flex: 1 1 50%;
+      width: 50%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .side.left {
+      background: radial-gradient(circle at center, #1c1503 0%, #0c0a04 100%);
+      border-right: 2px solid #27272a;
+    }
+
+    .side.right {
+      background: radial-gradient(circle at center, #031c21 0%, #030d0f 100%);
+    }
+
+    .player-tag {
+      font-size: clamp(14px, 2.4vw, 20px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .side.left .player-tag { color: #f59e0b; }
+    .side.right .player-tag { color: #06b6d4; }
+
+    .score-container {
+      position: relative;
+      width: min(38vw, 52vh);
+      height: min(38vw, 52vh);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .progress-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+    .progress-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.05);
+      stroke-width: 8;
+    }
+    .progress-bar {
+      fill: none;
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 880;
+      stroke-dashoffset: 880;
+      transition: stroke-dashoffset 0.08s linear;
+    }
+    .side.left .progress-bar { stroke: #fbbf24; }
+    .side.right .progress-bar { stroke: #22d3ee; }
+
+    .score-value {
+      font-size: min(30vw, 44vh);
+      font-weight: 900;
+      line-height: 0.85;
+      letter-spacing: -1px;
+      z-index: 2;
+      font-variant-numeric: tabular-nums;
+      transition: font-size 0.15s ease, letter-spacing 0.15s ease;
+    }
+    .score-value.double-digit {
+      font-size: min(20vw, 30vh);
+      letter-spacing: -3px;
+    }
+    .side.left .score-value {
+      color: #fffbeb;
+      text-shadow: 0 0 35px rgba(245, 158, 11, 0.45);
+    }
+    .side.right .score-value {
+      color: #ecfeff;
+      text-shadow: 0 0 35px rgba(6, 182, 212, 0.45);
+    }
+
+    .action-badge {
+      margin-top: 4px;
+      height: 24px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0;
+      transform: translateY(2px);
+      transition: all 0.15s ease;
+    }
+    .action-badge.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .side.left .action-badge { color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .side.right .action-badge { color: #06b6d4; border: 1px solid rgba(6, 182, 212, 0.4); }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 4px;
+      z-index: 10;
+    }
+    .circle-btn {
+      width: min(42px, 10.5vh);
+      height: min(42px, 10.5vh);
+      border-radius: 50%;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #fff;
+      font-size: 19px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    .circle-btn:active { transform: scale(0.92); }
+
+    /* Central action toast (Undo / Reset) */
+    #center-toast {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(239, 68, 68, 0.95);
+      border: 1px solid #fca5a5;
+      color: white;
+      padding: 6px 18px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: none;
+      z-index: 50;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    #center-toast.undo-mode {
+      background: rgba(59, 130, 246, 0.95);
+      border-color: #93c5fd;
+    }
+
+    #cam-container {
+      position: absolute;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      right: max(12px, env(safe-area-inset-right));
+      width: 130px;
+      height: 90px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid #374151;
+      background: #000;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+      z-index: 30;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #cam-container.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.9);
+    }
+
+    video#webcam, canvas#output-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .cooldown-overlay {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      background: #f59e0b;
+      color: #000;
+      padding: 5px 14px;
+      border-radius: 18px;
+      font-size: 12px;
+      font-weight: 800;
+      display: none;
+      z-index: 35;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+      white-space: nowrap;
+    }
+
+    @media (max-height: 500px), (max-width: 640px) {
+      .player-tag { font-size: 13px; margin-bottom: 0; }
+      .score-container { width: min(36vw, 48vh); height: min(36vw, 48vh); }
+      .score-value { font-size: min(28vw, 40vh); }
+      .score-value.double-digit { font-size: min(18vw, 26vh); letter-spacing: -2px; }
+      .controls { margin-top: 2px; gap: 8px; }
+      .circle-btn { width: 34px; height: 34px; font-size: 16px; }
+      #cam-container { width: 110px; height: 75px; bottom: 6px; right: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="banner"></div>
+
+  <button class="menu-trigger" id="menu-btn" title="Open Settings" type="button">&#9776;</button>
+
+  <div class="menu-drawer" id="menu-drawer">
+    <button class="menu-item" id="btn-toggle-cam" type="button"><span id="cam-btn-text">Hide Cam</span></button>
+    <button class="menu-item" id="btn-invert-tracking" type="button">&#8644; Invert Sides</button>
+    <button class="menu-item" id="btn-undo" type="button">&#8617; Undo Last Action</button>
+    <button class="menu-item" id="btn-reset" type="button">&#8634; Reset Scores</button>
+
+    <div class="menu-section-header">Hold Timings</div>
+
+    <div class="timing-group">
+      <div class="timing-header">
+        <span>+1 Point (Hand on Head)</span>
+        <span id="val-hold-add">0.65s</span>
+      </div>
+      <input type="range" class="timing-slider" id="slider-hold-add" min="0.1" max="1.5" step="0.05" value="0.65">
+    </div>
+
+    <div class="timing-group">
+      <div class="timing-header">
+        <span>Undo (Arms Crossed X)</span>
+        <span id="val-hold-undo">0.75s</span>
+      </div>
+      <input type="range" class="timing-slider" id="slider-hold-undo" min="0.1" max="1.5" step="0.05" value="0.75">
+    </div>
+
+    <div class="timing-group">
+      <div class="timing-header">
+        <span>Reset (Both Hands on Head)</span>
+        <span id="val-hold-reset">1.80s</span>
+      </div>
+      <input type="range" class="timing-slider" id="slider-hold-reset" min="0.5" max="3.5" step="0.1" value="1.8">
+    </div>
+
+    <div class="timing-group" style="font-size: 11px; color: #9ca3af; line-height: 1.45;">
+      <strong style="color: #e5e7eb;">2-Player Gestures (Lite &middot; 10 FPS):</strong>
+      <div>&bull; <b>Left hand on head</b> &rarr; +1 Player 1</div>
+      <div>&bull; <b>Right hand on head</b> &rarr; +1 Player 2</div>
+      <div>&bull; <b>Cross arms (X)</b> &rarr; Undo last</div>
+      <div>&bull; <b>Both hands on head</b> &rarr; Reset 0&ndash;0</div>
+    </div>
+  </div>
+
+  <div class="scoreboard">
+    <div id="cooldown-pill" class="cooldown-overlay">LOADING MODEL...</div>
+    <div id="center-toast">HOLD BOTH HANDS ON HEAD TO RESET...</div>
+
+    <!-- LEFT SIDE OF SCREEN -->
+    <div class="side left" id="left-panel">
+      <div class="player-tag" id="left-title">Player 1</div>
+      <div class="score-container">
+        <svg class="progress-svg" viewBox="0 0 300 300">
+          <circle class="progress-bg" cx="150" cy="150" r="140"></circle>
+          <circle class="progress-bar" id="left-progress" cx="150" cy="150" r="140"></circle>
+        </svg>
+        <div class="score-value" id="left-score">0</div>
+      </div>
+      <div class="action-badge" id="left-badge">+1 POINT HOLDING...</div>
+      <div class="controls">
+        <button class="circle-btn" id="left-minus" title="Subtract Point" type="button">&minus;</button>
+        <button class="circle-btn" id="left-plus" title="Add Point" type="button">+</button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE OF SCREEN -->
+    <div class="side right" id="right-panel">
+      <div class="player-tag" id="right-title">Player 2</div>
+      <div class="score-container">
+        <svg class="progress-svg" viewBox="0 0 300 300">
+          <circle class="progress-bg" cx="150" cy="150" r="140"></circle>
+          <circle class="progress-bar" id="right-progress" cx="150" cy="150" r="140"></circle>
+        </svg>
+        <div class="score-value" id="right-score">0</div>
+      </div>
+      <div class="action-badge" id="right-badge">+1 POINT HOLDING...</div>
+      <div class="controls">
+        <button class="circle-btn" id="right-minus" title="Subtract Point" type="button">&minus;</button>
+        <button class="circle-btn" id="right-plus" title="Add Point" type="button">+</button>
+      </div>
+    </div>
+
+    <!-- Camera floating preview box -->
+    <div id="cam-container">
+      <video id="webcam" playsinline autoplay muted></video>
+      <canvas id="output-canvas"></canvas>
+    </div>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+    const scores = { left: 0, right: 0 };
+    const historyStack = [];
+    let invertDetection = false;
+    let cooldownTimer = 0;
+    const CIRCUMFERENCE = 2 * Math.PI * 140;
+    const timers = { leftAdd: 0, rightAdd: 0, undo: 0, resetAll: 0 };
+
+    // Battery-optimized 10 FPS inference cap
+    const TARGET_FPS = 10;
+    const FRAME_INTERVAL = 1000 / TARGET_FPS;
+    let lastInferenceTime = 0;
+    let lastResultTime = performance.now();
+    let lastFrameTimestamp = performance.now();
+    let lastVideoTime = -1;
+    let lastDetectTs = 0;
+
+    let HOLD_ADD = parseFloat(localStorage.getItem('hold_add_v5') || '0.65');
+    let HOLD_UNDO = parseFloat(localStorage.getItem('hold_undo_v5') || '0.75');
+    let HOLD_RESET = parseFloat(localStorage.getItem('hold_reset_v5') || '1.8');
+
+    let actionLatched = false;
+    let neutralSince = 0;
+    let wakeLock = null;
+    let modelReady = false;
+    let poseLandmarker = null;
+    let isCamHidden = false;
+
+    const leftScoreEl = document.getElementById('left-score');
+    const rightScoreEl = document.getElementById('right-score');
+    const leftProgressEl = document.getElementById('left-progress');
+    const rightProgressEl = document.getElementById('right-progress');
+    const leftBadgeEl = document.getElementById('left-badge');
+    const rightBadgeEl = document.getElementById('right-badge');
+    const cooldownPill = document.getElementById('cooldown-pill');
+    const centerToast = document.getElementById('center-toast');
+    const banner = document.getElementById('banner');
+    const camBox = document.getElementById('cam-container');
+    const toggleCamBtn = document.getElementById('btn-toggle-cam');
+    const camBtnText = document.getElementById('cam-btn-text');
+    const invertBtn = document.getElementById('btn-invert-tracking');
+    const menuBtn = document.getElementById('menu-btn');
+    const menuDrawer = document.getElementById('menu-drawer');
+    const videoEl = document.getElementById('webcam');
+    const canvasEl = document.getElementById('output-canvas');
+    const ctx = canvasEl.getContext('2d');
+
+    const sliderAdd = document.getElementById('slider-hold-add');
+    const sliderUndo = document.getElementById('slider-hold-undo');
+    const sliderReset = document.getElementById('slider-hold-reset');
+    const valAdd = document.getElementById('val-hold-add');
+    const valUndo = document.getElementById('val-hold-undo');
+    const valReset = document.getElementById('val-hold-reset');
+
+    // Keep screen awake during play
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    document.addEventListener('touchstart', () => {
+      requestWakeLock();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }, { once: true });
+
+    function syncTimingUI() {
+      sliderAdd.value = HOLD_ADD;
+      sliderUndo.value = HOLD_UNDO;
+      sliderReset.value = HOLD_RESET;
+      valAdd.textContent = `${HOLD_ADD.toFixed(2)}s`;
+      valUndo.textContent = `${HOLD_UNDO.toFixed(2)}s`;
+      valReset.textContent = `${HOLD_RESET.toFixed(2)}s`;
+    }
+
+    sliderAdd.addEventListener('input', e => {
+      HOLD_ADD = parseFloat(e.target.value);
+      localStorage.setItem('hold_add_v5', HOLD_ADD.toString());
+      syncTimingUI();
+    });
+    sliderUndo.addEventListener('input', e => {
+      HOLD_UNDO = parseFloat(e.target.value);
+      localStorage.setItem('hold_undo_v5', HOLD_UNDO.toString());
+      syncTimingUI();
+    });
+    sliderReset.addEventListener('input', e => {
+      HOLD_RESET = parseFloat(e.target.value);
+      localStorage.setItem('hold_reset_v5', HOLD_RESET.toString());
+      syncTimingUI();
+    });
+
+    menuBtn.addEventListener('click', e => { e.stopPropagation(); menuDrawer.classList.toggle('open'); });
+    document.addEventListener('click', e => {
+      if (!menuDrawer.contains(e.target) && e.target !== menuBtn) menuDrawer.classList.remove('open');
+    });
+
+    function updateScoreDisplay() {
+      leftScoreEl.textContent = scores.left;
+      rightScoreEl.textContent = scores.right;
+      leftScoreEl.classList.toggle('double-digit', scores.left >= 10);
+      rightScoreEl.classList.toggle('double-digit', scores.right >= 10);
+    }
+
+    function setProgress(side, ratio) {
+      const el = side === 'left' ? leftProgressEl : rightProgressEl;
+      el.style.strokeDashoffset = CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, ratio)));
+    }
+
+    function showBanner(msg) { banner.textContent = msg; banner.style.display = 'block'; }
+
+    function clearGestureUI() {
+      timers.leftAdd = timers.rightAdd = timers.undo = timers.resetAll = 0;
+      setProgress('left', 0);
+      setProgress('right', 0);
+      leftBadgeEl.classList.remove('visible');
+      rightBadgeEl.classList.remove('visible');
+      centerToast.style.display = 'none';
+      centerToast.classList.remove('undo-mode');
+    }
+
+    function triggerScore(side, delta, fromGesture = false) {
+      if (delta < 0 && scores[side] === 0) return;
+      historyStack.push({ prevLeft: scores.left, prevRight: scores.right });
+      if (historyStack.length > 50) historyStack.shift();
+
+      scores[side] = Math.max(0, scores[side] + delta);
+      updateScoreDisplay();
+      cooldownTimer = 1.0;
+      actionLatched = fromGesture;
+      playTone(delta > 0 ? (side === 'left' ? 650 : 760) : 350, 0.15);
+      clearGestureUI();
+    }
+
+    function undoLast(fromGesture = false) {
+      if (historyStack.length === 0) {
+        playTone(240, 0.12);
+        cooldownTimer = 0.8;
+        actionLatched = fromGesture;
+        clearGestureUI();
+        return;
+      }
+      const last = historyStack.pop();
+      scores.left = last.prevLeft;
+      scores.right = last.prevRight;
+      updateScoreDisplay();
+      cooldownTimer = 1.0;
+      actionLatched = fromGesture;
+      playTone(360, 0.18);
+      clearGestureUI();
+    }
+
+    function resetScores(fromGesture = false) {
+      if (scores.left > 0 || scores.right > 0) {
+        historyStack.push({ prevLeft: scores.left, prevRight: scores.right });
+        if (historyStack.length > 50) historyStack.shift();
+      }
+      scores.left = scores.right = 0;
+      updateScoreDisplay();
+      cooldownTimer = 1.2;
+      actionLatched = fromGesture;
+      playTone(880, 0.3);
+      clearGestureUI();
+    }
+
+    let audioCtx;
+    function playTone(freq, duration) {
+      try {
+        audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    document.getElementById('left-plus').addEventListener('click', () => triggerScore('left', 1));
+    document.getElementById('left-minus').addEventListener('click', () => triggerScore('left', -1));
+    document.getElementById('right-plus').addEventListener('click', () => triggerScore('right', 1));
+    document.getElementById('right-minus').addEventListener('click', () => triggerScore('right', -1));
+    document.getElementById('btn-undo').addEventListener('click', () => { undoLast(false); menuDrawer.classList.remove('open'); });
+    document.getElementById('btn-reset').addEventListener('click', () => { resetScores(false); menuDrawer.classList.remove('open'); });
+    invertBtn.addEventListener('click', () => {
+      invertDetection = !invertDetection;
+      invertBtn.classList.toggle('active', invertDetection);
+    });
+    toggleCamBtn.addEventListener('click', () => {
+      isCamHidden = camBox.classList.toggle('hidden');
+      camBtnText.textContent = isCamHidden ? 'Show Cam' : 'Hide Cam';
+      toggleCamBtn.classList.toggle('active', isCamHidden);
+    });
+
+    function tick() {
+      const now = performance.now();
+      const dt = Math.min(0.25, Math.max(0, (now - lastFrameTimestamp) / 1000));
+      lastFrameTimestamp = now;
+      cooldownTimer = Math.max(0, cooldownTimer - dt);
+
+      if (!modelReady) {
+        cooldownPill.style.display = 'block';
+        cooldownPill.style.background = '#1f2937';
+        cooldownPill.style.color = '#e5e7eb';
+        cooldownPill.textContent = 'LOADING 2-PLAYER MODEL...';
+      } else if (cooldownTimer > 0) {
+        cooldownPill.style.display = 'block';
+        cooldownPill.style.background = '#f59e0b';
+        cooldownPill.style.color = '#000';
+        cooldownPill.textContent = `LOCKED (${cooldownTimer.toFixed(1)}s)`;
+      } else if (actionLatched) {
+        cooldownPill.style.display = 'block';
+        cooldownPill.style.background = '#ef4444';
+        cooldownPill.style.color = '#fff';
+        cooldownPill.textContent = 'RETURN TO NEUTRAL';
+      } else {
+        cooldownPill.style.display = 'none';
+      }
+
+      // Throttled 10 FPS inference loop (pauses automatically when tab is hidden)
+      if (modelReady && poseLandmarker && !document.hidden && videoEl.readyState >= 2) {
+        if (now - lastInferenceTime >= FRAME_INTERVAL && videoEl.currentTime !== lastVideoTime) {
+          lastInferenceTime = now;
+          lastVideoTime = videoEl.currentTime;
+          const ts = Math.max(lastDetectTs + 1, Math.round(now));
+          lastDetectTs = ts;
+          try {
+            const results = poseLandmarker.detectForVideo(videoEl, ts);
+            onPoseResults(results, now);
+          } catch (e) {}
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    async function startApp() {
+      syncTimingUI();
+      updateScoreDisplay();
+      requestWakeLock();
+      requestAnimationFrame(tick);
+
+      try {
+        // Start camera at lightweight 640x480 to save battery
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 15, max: 30 }
+          },
+          audio: false
+        });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+      } catch (err) {
+        modelReady = true;
+        showBanner('Camera permission denied or unavailable. Manual controls still work.');
+        return;
+      }
+
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
+        );
+        const modelUrl =
+          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+        const baseOpts = {
+          runningMode: "VIDEO",
+          numPoses: 2,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45
+        };
+
+        try {
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+            ...baseOpts
+          });
+        } catch (gpuErr) {
+          // Automatic CPU fallback if WebGL delegate is unavailable
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
+            ...baseOpts
+          });
+        }
+
+        modelReady = true;
+      } catch (err) {
+        modelReady = true;
+        showBanner('Failed to load PoseLandmarker model. Check internet connection.');
+      }
+    }
+
+    function dist2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function conf(p) {
+      return p && (p.visibility == null || p.visibility >= 0.35);
+    }
+
+    function evaluateSinglePose(lm) {
+      const nose = lm[0];
+      const leftShoulder = lm[11], rightShoulder = lm[12];
+      const leftElbow = lm[13], rightElbow = lm[14];
+      const leftWrist = lm[15], rightWrist = lm[16];
+
+      if (!conf(leftShoulder) || !conf(rightShoulder)) {
+        return { leftHead: false, rightHead: false, armsCrossed: false };
+      }
+
+      const shoulderX = (leftShoulder.x + rightShoulder.x) / 2;
+      const shoulderY = (leftShoulder.y + rightShoulder.y) / 2;
+      const shoulderSpan = Math.abs(leftShoulder.x - rightShoulder.x);
+
+      // Head reference point + angle-invariant scale
+      const headX = conf(nose) ? nose.x : shoulderX;
+      const headY = conf(nose) ? nose.y : shoulderY - Math.max(0.08, shoulderSpan * 0.65);
+      const headScale = Math.max(0.06, Math.abs(shoulderY - headY), shoulderSpan * 0.6);
+
+      function isHandOnHead(wrist, elbow) {
+        if (!conf(wrist) || !conf(elbow)) return false;
+        const nearHeadX = Math.abs(wrist.x - headX) < headScale * 1.45;
+        const inHeadBandY = (wrist.y < headY + headScale * 0.40) &&
+                            (wrist.y > headY - headScale * 1.65);
+        const aboveShoulders = wrist.y < shoulderY - 0.02;
+        const distToHead = Math.hypot(wrist.x - headX, wrist.y - headY) < headScale * 1.75;
+        return nearHeadX && inHeadBandY && aboveShoulders && distToHead;
+      }
+
+      const screenLeftHead = isHandOnHead(leftWrist, leftElbow);
+      const screenRightHead = isHandOnHead(rightWrist, rightElbow);
+
+      const maxReachToOppShoulder = Math.max(0.24, shoulderSpan * 1.45);
+      const wristsInChestZone = conf(leftWrist) && conf(rightWrist) &&
+        (leftWrist.y > shoulderY - 0.12 && leftWrist.y < shoulderY + 0.32) &&
+        (rightWrist.y > shoulderY - 0.12 && rightWrist.y < shoulderY + 0.32);
+
+      const armsCrossed = (shoulderSpan > 0.04) && wristsInChestZone &&
+        (dist2D(leftWrist, rightShoulder) < dist2D(leftWrist, leftShoulder)) &&
+        (dist2D(rightWrist, leftShoulder) < dist2D(rightWrist, rightShoulder)) &&
+        (dist2D(leftWrist, rightShoulder) < maxReachToOppShoulder) &&
+        (dist2D(rightWrist, leftShoulder) < maxReachToOppShoulder);
+
+      return {
+        leftHead: invertDetection ? screenRightHead : screenLeftHead,
+        rightHead: invertDetection ? screenLeftHead : screenRightHead,
+        armsCrossed
+      };
+    }
+
+    function onPoseResults(results, now) {
+      const dt = Math.min(0.25, Math.max(0, (now - lastResultTime) / 1000));
+      lastResultTime = now;
+
+      const poses = results.landmarks || [];
+
+      // Skip canvas drawing completely when preview is hidden to save battery
+      if (!isCamHidden) {
+        const vw = videoEl.videoWidth || 640;
+        const vh = videoEl.videoHeight || 480;
+        if (canvasEl.width !== vw) canvasEl.width = vw;
+        if (canvasEl.height !== vh) canvasEl.height = vh;
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        poses.forEach((lm, idx) => drawSkeleton(lm, idx === 0 ? '#10b981' : '#38bdf8'));
+      }
+
+      if (poses.length === 0) {
+        actionLatched = false;
+        neutralSince = 0;
+        clearGestureUI();
+        return;
+      }
+
+      // Evaluate gestures independently for each tracked player (up to 2)
+      const states = poses.map(evaluateSinglePose);
+
+      const anyReset = states.some(s => s.leftHead && s.rightHead);
+      const anyUndo = states.some(s => s.armsCrossed && !s.leftHead && !s.rightHead);
+      const anyLeftAdd = states.some(s => s.leftHead && !s.rightHead);
+      const anyRightAdd = states.some(s => s.rightHead && !s.leftHead);
+
+      // Lock latch until all tracked players return to neutral
+      if (actionLatched) {
+        const isNeutral = !anyReset && !anyUndo && !anyLeftAdd && !anyRightAdd;
+        if (isNeutral) {
+          neutralSince ||= now;
+          if (now - neutralSince > 350) {
+            actionLatched = false;
+            neutralSince = 0;
+          }
+        } else {
+          neutralSince = 0;
+        }
+        clearGestureUI();
+        return;
+      }
+
+      if (cooldownTimer > 0) { clearGestureUI(); return; }
+
+      // PRIORITY 1: RESET (Either player puts both hands on their head)
+      if (anyReset) {
+        timers.resetAll += dt;
+        timers.leftAdd = timers.rightAdd = timers.undo = 0;
+        setProgress('left', 0); setProgress('right', 0);
+        leftBadgeEl.classList.remove('visible'); rightBadgeEl.classList.remove('visible');
+
+        centerToast.classList.remove('undo-mode');
+        centerToast.style.display = 'block';
+        centerToast.innerHTML = `RESET IN ${Math.max(0, HOLD_RESET - timers.resetAll).toFixed(1)}s &middot; LOWER HANDS`;
+        if (timers.resetAll >= HOLD_RESET) resetScores(true);
+        return;
+      } else {
+        timers.resetAll = Math.max(0, timers.resetAll - dt * 1.5);
+      }
+
+      // PRIORITY 2: UNDO (Either player crosses arms in an "X")
+      if (anyUndo) {
+        timers.undo += dt;
+        timers.leftAdd = timers.rightAdd = 0;
+        setProgress('left', 0); setProgress('right', 0);
+        leftBadgeEl.classList.remove('visible'); rightBadgeEl.classList.remove('visible');
+
+        centerToast.classList.add('undo-mode');
+        centerToast.style.display = 'block';
+        centerToast.innerHTML = `UNDO IN ${Math.max(0, HOLD_UNDO - timers.undo).toFixed(1)}s`;
+        if (timers.undo >= HOLD_UNDO) undoLast(true);
+        return;
+      } else {
+        timers.undo = Math.max(0, timers.undo - dt * 1.5);
+        if (timers.resetAll === 0 && timers.undo === 0) {
+          centerToast.style.display = 'none';
+          centerToast.classList.remove('undo-mode');
+        }
+      }
+
+      function runAddPoint(targetSide) {
+        const otherSide = targetSide === 'left' ? 'right' : 'left';
+        timers[otherSide + 'Add'] = 0;
+        setProgress(otherSide, 0);
+        (otherSide === 'left' ? leftBadgeEl : rightBadgeEl).classList.remove('visible');
+
+        const badge = targetSide === 'left' ? leftBadgeEl : rightBadgeEl;
+        timers[targetSide + 'Add'] += dt;
+
+        setProgress(targetSide, timers[targetSide + 'Add'] / HOLD_ADD);
+        badge.innerHTML = `+1 POINT (${timers[targetSide + 'Add'].toFixed(1)}s / ${HOLD_ADD.toFixed(1)}s)`;
+        badge.classList.add('visible');
+
+        if (timers[targetSide + 'Add'] >= HOLD_ADD) {
+          triggerScore(targetSide, 1, true);
+        }
+      }
+
+      // PRIORITY 3: +1 POINT (Single hand on head from either player; ignores conflicting dual signals)
+      if (anyLeftAdd && !anyRightAdd) {
+        runAddPoint('left');
+        return;
+      }
+      if (anyRightAdd && !anyLeftAdd) {
+        runAddPoint('right');
+        return;
+      }
+
+      clearGestureUI();
+    }
+
+    function drawSkeleton(landmarks, color) {
+      ctx.fillStyle = color;
+      [11, 12, 13, 14, 15, 16, 0].forEach(idx => {
+        const pt = landmarks[idx];
+        if (pt && (pt.visibility == null || pt.visibility > 0.35)) {
+          ctx.beginPath();
+          ctx.arc(pt.x * canvasEl.width, pt.y * canvasEl.height, 4, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      });
+    }
+
+    startApp();
+  </script>
+</body>
+</html>
